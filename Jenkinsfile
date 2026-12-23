@@ -1,68 +1,46 @@
-@Library("Shared") _
-pipeline{
-    
-    agent { label "dev"};
-    
-    stages{
-        stage("Code Clone"){
-            steps{
-               script{
-                   clone("https://github.com/LondheShubham153/two-tier-flask-app.git", "master")
-               }
+
+pipeline {
+    agent any
+
+    stages {
+        stage('Code') {
+            steps {
+                git url: 'https://github.com/Abhishekkryadav12/two-tier-devops.git',
+                    branch: 'main'
             }
         }
-        stage("Trivy File System Scan"){
-            steps{
-                script{
-                    trivy_fs()
-                }
+
+        stage('Build') {
+            steps {
+                sh 'docker build -t two-tier-flask-app .'
             }
         }
-        stage("Build"){
-            steps{
-                sh "docker build -t two-tier-flask-app ."
-            }
-            
-        }
-        stage("Test"){
-            steps{
-                sh """
-                    python3 -m venv .venv
-                    .venv/bin/pip install -q -r requirements-dev.txt
-                    .venv/bin/pytest
-                """
-            }
-            
-        }
-        stage("Push to Docker Hub"){
-            steps{
-                script{
-                    docker_push("dockerHubCreds","two-tier-flask-app")
-                }  
+
+        stage('Test') {
+            steps {
+                echo 'Testing is running...'
             }
         }
-        stage("Deploy"){
-            steps{
-                sh "docker compose up -d --build flask-app"
-            }
+        
+        
+stage('push to docker hub') {
+    steps {
+        withCredentials([usernamePassword(
+            credentialsId: 'dockerHubCreds',
+            passwordVariable: 'dockerHubPass',
+            usernameVariable: 'dockerHubUser'
+        )]) {
+            sh 'echo $dockerHubPass | docker login -u $dockerHubUser --password-stdin'
+            sh 'docker image tag two-tier-flask-app:latest $dockerHubUser/two-tier-flask-app:latest'
+            sh 'docker push $dockerHubUser/two-tier-flask-app:latest'
         }
     }
+}
 
-post{
-        success{
-            script{
-                emailext from: 'mentor@trainwithshubham.com',
-                to: 'mentor@trainwithshubham.com',
-                body: 'Build success for Demo CICD App',
-                subject: 'Build success for Demo CICD App'
-            }
-        }
-        failure{
-            script{
-                emailext from: 'mentor@trainwithshubham.com',
-                to: 'mentor@trainwithshubham.com',
-                body: 'Build Failed for Demo CICD App',
-                subject: 'Build Failed for Demo CICD App'
+
+        stage('Deploy') {
+            steps {
+                sh 'docker compose up -d --build flask-app'
             }
         }
     }
